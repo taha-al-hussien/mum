@@ -1,20 +1,20 @@
 CREATE TABLE IF NOT EXISTS users (
     tg_id INTEGER PRIMARY KEY NOT NULL,
     type TEXT NOT NULL,
-    promisions TEXT NOT NULL,
-    last_seen TEXT
+    last_use TEXT
 );
 
 CREATE TABLE IF NOT EXISTS subscriptions (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INT NOT NULL,
-    type TEXT NOT NULL,
-    username TEXT NOT NULL
+    type TEXT NOT NULL CHECK (type IN ('hotspot', 'pppoe')),
+    username TEXT UNIQUE NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS midnight_speed_record (
     id INTEGER PRIMARY KEY,
-    subscriptions_id INT NOT NULL,  
+    subscription_id INT UNIQUE,
+    temp_user TEXT, -- {type: 'pppoe', username: 'test'}
     opened_at TEXT NOT NULL,
     original_profile TEXT NOT NULL
 );
