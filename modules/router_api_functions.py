@@ -94,7 +94,7 @@ def open_speed(api, s, speed_profile="20M"):
     hotspot_user_id = matches[0]['id']
     resource.set(id=hotspot_user_id, profile="new2",)
     disconnect_hotspot(api, is_hotspot_active(api, s['username']))  
-    if (s['id']):
+    if dict(s).get('id'):
       subscription_speed_opened(matches[0]['profile'], dict(s).get('id', None))
     else:
       subscription_speed_opened(matches[0]['profile'], dict(s).get('id', None), json.dumps(s))
@@ -131,7 +131,7 @@ def is_pppoe_active(api, ppp_username):
   active_ppps = resource.get() 
   # print(active_ppps)
   for ppp in active_ppps:
-    if ppp['name'].find(ppp_username) != -1:
+    if ppp['name'] == ppp_username:
       return ppp["id"]
   return False
 
@@ -147,7 +147,7 @@ def is_hotspot_active(api, hotspot_username):
   resource = api.get_resource('/ip/hotspot/active')
   active_hotspots = resource.get() 
   for hotspot in active_hotspots:
-    if hotspot['user'].find(hotspot_username) != -1:
+    if hotspot['user'] == hotspot_username:
       return hotspot["id"]
   return False
 

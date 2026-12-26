@@ -54,7 +54,7 @@ init_db()
 
 init_author(AUTHOR_ID)
 
-def is_author(user_id): return user_id == AUTHOR_ID
+def is_author(user_id): return user_id == int(AUTHOR_ID)
 
 def get_admins_with_author():
   admins = get_users_table({"type": "admin"})
