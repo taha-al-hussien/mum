@@ -632,15 +632,19 @@ def main():
   )
   application.add_handler(conv_handler)
   
-  def return_subscriptions_original_profile_func():
-    application.bot.send_message(AUTHOR_ID, "جاري إغلاق البطاقات المفتوحة...")
-    return_subscriptions_original_profile(api)
-    application.bot.send_message(AUTHOR_ID, "تم إغلاق البطاقات المفتوحة بنجاح!")
-    
+  async def return_subscriptions_original_profile_func(context: ContextTypes.DEFAULT_TYPE):
+    await context.bot.send_message(AUTHOR_ID, "جاري إغلاق البطاقات المفتوحة...")
+    try:
+      await asyncio.to_thread(return_subscriptions_original_profile, api)
+    except Exception as e:
+      await context.bot.send_message(AUTHOR_ID, f"فشل إغلاق البطاقات: {e}")
+      return
+    await context.bot.send_message(AUTHOR_ID, "تم إغلاق البطاقات المفتوحة بنجاح!")
   
   application.job_queue.run_repeating (
     return_subscriptions_original_profile_func,
     interval=timedelta(days=1),
+    # first=timedelta(minutes=1),
     first=time_delta_to_8_am(),
   )
   # Poll the Telegram Servers

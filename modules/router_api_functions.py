@@ -1,5 +1,6 @@
 from .db_write import subscription_speed_opened, subscription_speed_closed
 from .db_read import get_midnight_speed_record_table, get_user_subscriptions_by_id
+# from test import pre_print
 import json
 def get_queues(api, target_username):
   resource = api.get_resource('/queue/simple')
@@ -79,8 +80,7 @@ def open_speed(api, s, speed_profile="20M"):
         raise ValueError(f"PPP secret not found: {s['username']}")
     pppoe_secret_id = matches[0]['id']
     resource.set(id=pppoe_secret_id, profile=speed_profile,)
-    if is_pppoe_active(api, s['username']):
-      disconnect_pppoe(api, s['username'])
+    disconnect_pppoe(api, is_pppoe_active(api, s['username']))  
     if (dict(s).get('id')):
       subscription_speed_opened(matches[0]['profile'], dict(s).get('id', None))
     else:
@@ -93,8 +93,7 @@ def open_speed(api, s, speed_profile="20M"):
         raise ValueError(f"Hotspot user not found: {s['username']}")
     hotspot_user_id = matches[0]['id']
     resource.set(id=hotspot_user_id, profile="new2",)
-    if is_hotspot_active(api, s['username']):
-      disconnect_hotspot(api, s['username'])
+    disconnect_hotspot(api, is_hotspot_active(api, s['username']))  
     if (s['id']):
       subscription_speed_opened(matches[0]['profile'], dict(s).get('id', None))
     else:
@@ -115,8 +114,7 @@ def return_subscriptions_original_profile(api):
           raise ValueError(f"PPP secret not found: {s['username']}")
       pppoe_secret_id = matches[0]['id']
       resource.set(id=pppoe_secret_id, profile=m['original_profile'],)
-      if is_pppoe_active(api, s['username']):
-        disconnect_pppoe(api, s['username'])
+      disconnect_pppoe(api, is_pppoe_active(api, s['username']))  
       subscription_speed_closed(m['id'])
     else:
       resource = api.get_resource('/ip/hotspot/user')
@@ -125,16 +123,16 @@ def return_subscriptions_original_profile(api):
           raise ValueError(f"Hotspot user not found: {s['username']}")
       hotspot_user_id = matches[0]['id']
       resource.set(id=hotspot_user_id, profile=m['original_profile'],)
-      if is_hotspot_active(api, s['username']):
-        disconnect_hotspot(api, s['username'])
+      disconnect_hotspot(api, is_hotspot_active(api, s['username']))  
       subscription_speed_closed(m['id'])
 
-def is_pppoe_active(api, pppoe_username):
+def is_pppoe_active(api, ppp_username):
   resource = api.get_resource('/ppp/active')
-  active_pppoes = resource.get() 
-  for pppoe in active_pppoes:
-    if pppoe['name'].find(pppoe_username) != -1:
-      return pppoe["id"]
+  active_ppps = resource.get() 
+  # print(active_ppps)
+  for ppp in active_ppps:
+    if ppp['name'].find(ppp_username) != -1:
+      return ppp["id"]
   return False
 
 def disconnect_pppoe(api, pppoe_id):

@@ -4,3 +4,4 @@ __pycache__
 venv
 test.py
 bot.db
+test.json
