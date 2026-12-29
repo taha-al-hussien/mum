@@ -155,15 +155,43 @@ def get_router_api():
     ssl_verify_hostname=False
   )
   return connection.get_api()
-api = None
 
-n = 13
-n += 1
-n += 1
-n += 1
-n += 1
-n += 1
-n += 1
+class Router:
+  def __init__(self):
+    self.pool = None
+    self.lock = threading.Lock()
+
+  def get_resource(self, path):
+    return Resource(self, path)
+
+  def call(self, path, method, *args, **kwargs):
+    with self.lock:
+      for attempt in (1, 2):
+        try:
+          if self.pool is None:
+            self.pool = routeros_api.RouterOsApiPool(
+              host=ROUTER_IP, username=ROUTER_USER,
+              password=ROUTER_PASSWORD, plaintext_login=True)
+          resource = self.pool.get_api().get_resource(path)
+          return getattr(resource, method)(*args, **kwargs)
+        except (OSError, routeros_api.exceptions.RouterOsApiConnectionError):
+          try:
+            self.pool.disconnect()
+          except Exception:
+            pass
+          self.pool = None
+          if attempt == 2:
+            raise
+
+class Resource:
+  def __init__(self, router, path):
+    self.router, self.path = router, path
+
+  def __getattr__(self, method):
+    return lambda *a, **kw: self.router.call(self.path, method, *a, **kw)
+
+
+n = 19
 ADMIN_ADDING_USERNAME_TO_OPEN_SPEED, ADMIN_ADDIN_USER_TYPE_TO_OPEN_SPEED, SELECT_SUBSCRIPTION_TYPE, SELECT_SUBSCRIPTION_USER_NAME, SELECT_USER_ID_TO_ADD_SUBSCRIPTION, LIST_SUBSCRIPTIONS_TO_GIVE_USER_OPEN_SPEED_PROMISION, CHOOSE_FROM_SUBSCRIPTIONS, ADD_CUSTOMER_SUBSCRIPTION_TYPE, ADD_CUSTOMER_SUBSCRIPTION_USERNAME, MANAGE_CARDS_CHOOSE, MANAGE_CARDS, OPEN_SPEED, START_CHOOSE, OPEN_SPEED_OR_TO_MID_NIGHT_CHOOSE, LIST_USERS_AND_CHOOSE_ONE, ADD_ADMIN, ADD_CUSTOMER_ROUTER_USERNAME, ADD_USER_ID, ADD_USER_TYPE = range(n)
 USERS_TYPES = {
   "author": { 
@@ -597,7 +625,7 @@ async def wakeup_users(application) -> None:
 
 def main():
   global api
-  api = get_router_api()
+  api = Router()
   # Add Bot Token
   application = Application.builder().post_init(wakeup_users).token(BOT_TOKEN).build()
     
