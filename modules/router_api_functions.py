@@ -166,3 +166,7 @@ def disconnect_hotspot(api, hotspot_id):
 def add_hotspot_user(api, username, password, server, profile):
   resource = api.get_resource('/ip/hotspot/user')
   resource.add(name=username, password=password, server=server, profile=profile)
+  
+def add_pppoe_user(api, username, password, profile):
+  resource = api.get_resource('/ppp/secret')
+  resource.add(name=username, password=password, profile=profile, service='pppoe')

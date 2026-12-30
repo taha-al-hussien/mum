@@ -3,6 +3,7 @@ from modules.db_read import *
 from modules.classes import *
 from modules.keyboards import *
 from modules.router_api_functions import *
+from modules.users_sheet import *
 from datetime import *
 import json , routeros_api
 import asyncio, os, logging, threading
@@ -148,7 +149,12 @@ api = Router()
 
 
 n = 19
-ADMIN_ADDING_USERNAME_TO_OPEN_SPEED, ADMIN_ADDIN_USER_TYPE_TO_OPEN_SPEED, SELECT_SUBSCRIPTION_TYPE, SELECT_SUBSCRIPTION_USER_NAME, SELECT_USER_ID_TO_ADD_SUBSCRIPTION, LIST_SUBSCRIPTIONS_TO_GIVE_USER_OPEN_SPEED_PROMISION, CHOOSE_FROM_SUBSCRIPTIONS, ADD_CUSTOMER_SUBSCRIPTION_TYPE, ADD_CUSTOMER_SUBSCRIPTION_USERNAME, MANAGE_CARDS_CHOOSE, MANAGE_CARDS, OPEN_SPEED, START_CHOOSE, OPEN_SPEED_OR_TO_MID_NIGHT_CHOOSE, LIST_USERS_AND_CHOOSE_ONE, ADD_ADMIN, ADD_CUSTOMER_ROUTER_USERNAME, ADD_USER_ID, ADD_USER_TYPE = range(n)
+n += 1
+n += 1
+n += 1
+n += 1
+n += 1
+SEND_NOTE_TO_ADD_NEW_SUBSCRIPTION, SELECT_NEW_SUBSCRIPTION_NOTE_OR_FINISH, SELECT_SUBSCRIPTION_NAME, SEND_USERNAME_TO_ADD_NEW_SUBSCRIPTION, SELECT_PROFILE_TO_ADD_NEW_SUBSCRIPTION, ADMIN_ADDING_USERNAME_TO_OPEN_SPEED, ADMIN_ADDIN_USER_TYPE_TO_OPEN_SPEED, SELECT_SUBSCRIPTION_TYPE, SELECT_SUBSCRIPTION_USER_NAME, SELECT_USER_ID_TO_ADD_SUBSCRIPTION, LIST_SUBSCRIPTIONS_TO_GIVE_USER_OPEN_SPEED_PROMISION, CHOOSE_FROM_SUBSCRIPTIONS, ADD_CUSTOMER_SUBSCRIPTION_TYPE, ADD_CUSTOMER_SUBSCRIPTION_USERNAME, MANAGE_CARDS_CHOOSE, MANAGE_CARDS, OPEN_SPEED, START_CHOOSE, OPEN_SPEED_OR_TO_MID_NIGHT_CHOOSE, LIST_USERS_AND_CHOOSE_ONE, ADD_ADMIN, ADD_CUSTOMER_ROUTER_USERNAME, ADD_USER_ID, ADD_USER_TYPE = range(n)
 USERS_TYPES = {
   "author": { 
     "ar_name": "مالك",
@@ -275,6 +281,17 @@ async def handle_start_choose(update: Update, context: ContextTypes.DEFAULT_TYPE
     context.user_data["user_subscription"] = {}
     await update.message.reply_text("أرسل id المشترك:")
     return SELECT_USER_ID_TO_ADD_SUBSCRIPTION
+  elif command == "قطع بطاقة منزلي":
+    context.user_data["new_subscription"] = {}
+    keyboard = [
+      [InlineKeyboardButton(s + str(f" - {p}$ / mo"), callback_data=s) for s, p in Subscriptions.profiles]
+    ]
+    markup = InlineKeyboardMarkup(keyboard)
+    await update.message.reply_markdown_v2(
+      f"اختر الباقة: ",
+      reply_markup=markup
+    )
+    return SELECT_PROFILE_TO_ADD_NEW_SUBSCRIPTION
 
 
 def to_mbps(bandwidth: int) -> float:
@@ -493,7 +510,6 @@ def build_inline_keyboard(names, page_number):
   keyboard.append([InlineKeyboardButton("إعادة البحث 🔍", callback_data="research")])
   return keyboard
 
-
 async def list_users_and_choose_one(update: Update, context: ContextTypes.DEFAULT_TYPE):
   query = update.callback_query
   await query.answer()
@@ -523,7 +539,6 @@ async def list_users_and_choose_one(update: Update, context: ContextTypes.DEFAUL
   await query.message.reply_text(f"{data['type']} • {data['username']} تم فتح السرعة.")
   await query.message.reply_text("مستخدم آخر\nأرسل اسم المستخدم (أدخل 3 حروف على الأقل):")
   return ADMIN_ADDING_USERNAME_TO_OPEN_SPEED
-
 
 async def handle_admin_adding_user_name_to_open_speed(update: Update, context: ContextTypes.DEFAULT_TYPE):
   user_name = update.message.text.strip()
@@ -555,6 +570,79 @@ async def handle_admin_adding_user_name_to_open_speed(update: Update, context: C
   )
   return LIST_USERS_AND_CHOOSE_ONE
 
+async def handle_select_profile_to_add_new_subscriptions(update: Update, context: ContextTypes.DEFAULT_TYPE):
+  # await update.message.reply_text("أرسل id المشترك:")
+  query = update.callback_query
+  await query.answer()
+  context.user_data["new_subscription"]["profile"] = query.data
+  await query.message.reply_text(
+    f"أرسل الـusername للبطاقة الجديدة: ",
+  )
+  return SEND_USERNAME_TO_ADD_NEW_SUBSCRIPTION
+
+async def handle_send_username_to_add_new_subscriptions(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+  context.user_data["new_subscription"]["username"] = update.message.text
+  await update.message.reply_markdown_v2(
+      f"أرسل اسم المشترك: \n"
+    )
+  return SELECT_SUBSCRIPTION_NAME
+
+async def handle_send_name_to_add_new_subscriptions(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+  context.user_data["new_subscription"]["name"] = update.message.text
+  keyboard = [
+    [InlineKeyboardButton("ارسال ملاحظة", callback_data='send_note'), InlineKeyboardButton("قطع البطاقة", callback_data='done')]
+  ]
+  markup = InlineKeyboardMarkup(keyboard)
+  await update.message.reply_markdown_v2(
+    'سيتم حساب تكلفة الاشتراك للأيام المتبقية حتى نهاية الشهر وتخزينها تلقائياً,\n\n'
+    'اضغط "ارسال ملاحظة" لإرسل القطع المشتراة للزبون مع سعرها كرسالة تدوّن في خانة الملاحظات,\n'
+    'أو اضغط "قطع البطاقة" للاستمرار.',
+    reply_markup=markup
+  )
+  return SELECT_NEW_SUBSCRIPTION_NOTE_OR_FINISH
+
+async def handle_select_note_of_finish_for_new_subscriptions(update: Update, context: ContextTypes.DEFAULT_TYPE):
+  query = update.callback_query
+  await query.answer()
+  if query.data == "note":
+    await query.message.reply_text(
+      'ارسل رسالتك:\n'
+      'مثال:\n'
+      'بيم 400 مستعمل 80$ و راوتر غودي 1200 ب 22$\n',
+    )
+    return SEND_NOTE_TO_ADD_NEW_SUBSCRIPTION
+  else:
+    s_dict = context.user_data["new_subscription"]
+    s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['profile'])
+    add_pppoe_user(s.username, s.password, s.profile)
+    await query.message.repl(
+      f'تم قطع بطاقة {s.name}!\n'
+      f'username: `{s.username}`\n'
+      f'password: `{s.password}`\n',
+      parse_mode=ParseMode.MARKDOWN_V2,
+    )    
+    await add_subscriptions(s.to_sheet_list)
+    await query.message.reply_text(
+      f"تمت إضافة {s.name} إلى الدفتر!",    
+    )
+    
+
+async def handle_send_note_to_add_new_subscriptions(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+  context.user_data["new_subscription"]["note"] = update.message.text
+  s_dict = context.user_data["new_subscription"]
+  s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['profile'])
+  add_pppoe_user(s.username, s.password, s.profile, s.notes)
+  await update.message.repl(
+    f'تم قطع بطاقة {s.name}!\n'
+    f'username: `{s.username}`\n'
+    f'password: `{s.password}`\n',
+    parse_mode=ParseMode.MARKDOWN_V2,
+  )    
+  await add_subscriptions(s.to_sheet_list)
+  await update.message.reply_text(
+    f"تمت إضافة {s.name} إلى الدفتر!",    
+  )
+  return START_CHOOSE
 
 async def wakeup_users(application) -> None: 
   users_ids = [u['tg_id'] for u in get_users_table()]
@@ -595,6 +683,11 @@ def main():
       ADMIN_ADDIN_USER_TYPE_TO_OPEN_SPEED: [CallbackQueryHandler(admin_adding_user_type_to_open_speed)],
       ADMIN_ADDING_USERNAME_TO_OPEN_SPEED: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_admin_adding_user_name_to_open_speed)],
       LIST_USERS_AND_CHOOSE_ONE: [CallbackQueryHandler(list_users_and_choose_one)],
+      SELECT_PROFILE_TO_ADD_NEW_SUBSCRIPTION: [CallbackQueryHandler(handle_select_profile_to_add_new_subscriptions)],
+      SEND_USERNAME_TO_ADD_NEW_SUBSCRIPTION: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_send_username_to_add_new_subscriptions)],
+      SELECT_SUBSCRIPTION_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_send_name_to_add_new_subscriptions)],
+      SELECT_NEW_SUBSCRIPTION_NOTE_OR_FINISH: [CallbackQueryHandler(handle_select_note_of_finish_for_new_subscriptions)],
+      SEND_NOTE_TO_ADD_NEW_SUBSCRIPTION: [CallbackQueryHandler(handle_send_note_to_add_new_subscriptions)],
     },
     fallbacks = [
       CommandHandler("start", start), 

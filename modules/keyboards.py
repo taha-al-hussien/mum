@@ -17,17 +17,17 @@ def get_keyboard(command, user_id):
         # ["speedtest", "fastfetch"],
       ],
       "admin": [
-        ["فتح سرعة","قطع بطاقة"],
+        ["فتح سرعة","قطع بطاقة منزلي"],
         ["إضافة مستخدم"],
         ["منح مستخدم صلاحية فتح سرعة"],
         # ["speedtest"],
       ],
       "worker": [
-        ["قطع بطاقة", "فتح سرعة"] if user_has_subscriptions(user_id) else ["قطع بطاقة"],
+        ["قطع بطاقة", "فتح سرعة"] if user_has_subscriptions(user_id) else ["قطع بطاقة منزلي"],
       ],
       "customer": [
         ["فتح سرعة"],
-        ["إضافة اشتراك"],
+        ["قطع بطاقة منزلي"],
       ] if user_has_subscriptions(user_id) else [["إضافة اشتراك"]],
     },
     "add_user_type": {
