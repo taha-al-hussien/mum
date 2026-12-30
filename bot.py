@@ -4,6 +4,7 @@ from modules.classes import *
 from modules.keyboards import *
 from modules.router_api_functions import *
 from modules.users_sheet import *
+from modules.keepalive import start_keepalive
 from datetime import *
 import json , routeros_api
 import asyncio, os, logging, threading
@@ -661,6 +662,7 @@ async def on_error(update, context: ContextTypes.DEFAULT_TYPE):
 
 
 def main():
+  start_keepalive()
   # Add Bot Token
   application = Application.builder().post_init(wakeup_users).token(BOT_TOKEN).build()
     
