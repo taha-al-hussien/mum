@@ -148,12 +148,7 @@ class Resource:
 api = Router()
 
 
-n = 19
-n += 1
-n += 1
-n += 1
-n += 1
-n += 1
+n = 24
 SEND_NOTE_TO_ADD_NEW_SUBSCRIPTION, SELECT_NEW_SUBSCRIPTION_NOTE_OR_FINISH, SELECT_SUBSCRIPTION_NAME, SEND_USERNAME_TO_ADD_NEW_SUBSCRIPTION, SELECT_PROFILE_TO_ADD_NEW_SUBSCRIPTION, ADMIN_ADDING_USERNAME_TO_OPEN_SPEED, ADMIN_ADDIN_USER_TYPE_TO_OPEN_SPEED, SELECT_SUBSCRIPTION_TYPE, SELECT_SUBSCRIPTION_USER_NAME, SELECT_USER_ID_TO_ADD_SUBSCRIPTION, LIST_SUBSCRIPTIONS_TO_GIVE_USER_OPEN_SPEED_PROMISION, CHOOSE_FROM_SUBSCRIPTIONS, ADD_CUSTOMER_SUBSCRIPTION_TYPE, ADD_CUSTOMER_SUBSCRIPTION_USERNAME, MANAGE_CARDS_CHOOSE, MANAGE_CARDS, OPEN_SPEED, START_CHOOSE, OPEN_SPEED_OR_TO_MID_NIGHT_CHOOSE, LIST_USERS_AND_CHOOSE_ONE, ADD_ADMIN, ADD_CUSTOMER_ROUTER_USERNAME, ADD_USER_ID, ADD_USER_TYPE = range(n)
 USERS_TYPES = {
   "author": { 
@@ -281,7 +276,7 @@ async def handle_start_choose(update: Update, context: ContextTypes.DEFAULT_TYPE
     context.user_data["user_subscription"] = {}
     await update.message.reply_text("أرسل id المشترك:")
     return SELECT_USER_ID_TO_ADD_SUBSCRIPTION
-  elif command == "قطع بطاقة منزلي":
+  elif command == "قطع بطاقة منزلية":
     context.user_data["new_subscription"] = {}
     keyboard = [
       [InlineKeyboardButton(s + str(f" - {p}$ / mo"), callback_data=s) for s, p in Subscriptions.profiles]

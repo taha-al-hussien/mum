@@ -11,7 +11,7 @@ def get_keyboard(command, user_id):
   keyboards = {
     "start": {
       "author": [
-        ["فتح سرعة","قطع بطاقة"],
+        ["فتح سرعة","قطع بطاقة منزلية"],
         ["إضافة مستخدم"],
         ["منح مستخدم صلاحية فتح سرعة"],
         # ["speedtest", "fastfetch"],
@@ -23,11 +23,11 @@ def get_keyboard(command, user_id):
         # ["speedtest"],
       ],
       "worker": [
-        ["قطع بطاقة", "فتح سرعة"] if user_has_subscriptions(user_id) else ["قطع بطاقة منزلي"],
+        ["قطع بطاقة", "فتح سرعة"] if user_has_subscriptions(user_id) else ["قطع بطاقة منزلية"],
       ],
       "customer": [
         ["فتح سرعة"],
-        ["قطع بطاقة منزلي"],
+        ["قطع بطاقة منزلية"],
       ] if user_has_subscriptions(user_id) else [["إضافة اشتراك"]],
     },
     "add_user_type": {
