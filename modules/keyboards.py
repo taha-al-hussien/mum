@@ -14,13 +14,13 @@ def get_keyboard(command, user_id):
         ["فتح سرعة","قطع بطاقة"],
         ["إضافة مستخدم"],
         ["منح مستخدم صلاحية فتح سرعة"],
-        ["speedtest", "fastfetch"],
+        # ["speedtest", "fastfetch"],
       ],
       "admin": [
         ["فتح سرعة","قطع بطاقة"],
         ["إضافة مستخدم"],
         ["منح مستخدم صلاحية فتح سرعة"],
-        ["speedtest"],
+        # ["speedtest"],
       ],
       "worker": [
         ["قطع بطاقة", "فتح سرعة"] if user_has_subscriptions(user_id) else ["قطع بطاقة"],

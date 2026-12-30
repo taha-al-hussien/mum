@@ -4,9 +4,9 @@ from modules.classes import *
 from modules.keyboards import *
 from modules.router_api_functions import *
 from datetime import *
-import json, subprocess , routeros_api
+import json , routeros_api
 import asyncio, os, logging, threading
-import requests, asyncio, json, time, html
+import asyncio, json, time, html
 import routeros_api
 from datetime import datetime
 from dotenv import load_dotenv
@@ -232,12 +232,14 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     )
     return START_CHOOSE
   else:
-    await context.bot.send_message(
-      AUTHOR_ID,
-      f"المستخدم {escape_markdown(user.username or '', version=2)} {user.mention_markdown_v2()} صاحب الـid: `{user.id}` حاول استخدام البوت\\.\n"
-      f"الرسالة المرسلة:",
-      parse_mode=ParseMode.MARKDOWN_V2,
-    )
+    admins = get_admins_with_author()
+    for a in admins:
+      await context.bot.send_message(
+        a['tg_id'],
+        f"المستخدم {escape_markdown(user.username or '', version=2)} {user.mention_markdown_v2()} صاحب الـid: `{user.id}` حاول استخدام البوت\\.\n"
+        f"الرسالة المرسلة:",
+        parse_mode=ParseMode.MARKDOWN_V2,
+      )
     await update.message.forward(AUTHOR_ID)
     await update.message.reply_text("انگلع")
     await update.message.reply_sticker("CAACAgIAAxkBAAFZvqFrLmc6fKLDzQKwhxKCsgOL42sy4wACLEoAAiI8UEmsEo7RLsnISj0E")
@@ -246,10 +248,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 async def handle_start_choose(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
   command = update.message.text
   user = update.effective_user
-  if command == "speedtest":
+  if command == "speedtest" and False:
     context.application.create_task(speedtest(update, context), update=update)
     return START_CHOOSE
-  elif command == "fastfetch":
+  elif command == "fastfetch" and False:
     context.application.create_task(get_fastfetch(update, context), update=update)
     return START_CHOOSE
   elif command == "إضافة مستخدم":
@@ -644,14 +646,6 @@ def main():
       ADMIN_ADDIN_USER_TYPE_TO_OPEN_SPEED: [CallbackQueryHandler(admin_adding_user_type_to_open_speed)],
       ADMIN_ADDING_USERNAME_TO_OPEN_SPEED: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_admin_adding_user_name_to_open_speed)],
       LIST_USERS_AND_CHOOSE_ONE: [CallbackQueryHandler(list_users_and_choose_one)],
-      
-      # ADD_CUSTOMER_SUBSCRIPTION_USERNAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_customer_router_username)],
-      # MANAGE_CARDS: [MessageHandler(filters.TEXT & ~filters.COMMAND, manage_cards)],
-      # ADD_ADMIN: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_admin)],
-      # MANAGE_CARDS_CHOOSE: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_manage_cards_choose)],
-      # OPEN_SPEED_OR_TO_MID_NIGHT_CHOOSE: [CallbackQueryHandler(handle_open_speed_or_to_mid_night_choose)],
-      # OPEN_SPEED: [MessageHandler(filters.TEXT & ~filters.COMMAND, search_target)],
-      # LIST_USERS_AND_CHOOSE_ONE: [CallbackQueryHandler(list_users_and_choose_one)],
     },
     fallbacks = [
       CommandHandler("start", start), 
@@ -665,7 +659,10 @@ def main():
     try:
       await asyncio.to_thread(return_subscriptions_original_profile, api)
     except Exception as e:
-      await context.bot.send_message(AUTHOR_ID, f"فشل إغلاق البطاقات: {e}")
+      closed = await context.bot.send_message(AUTHOR_ID, f"فشل إغلاق البطاقات: {e}")
+      for c in closed:
+        await context.bot.send_message(AUTHOR_ID, f"تم إغلاق {c['username']} - {c['type']}")
+        
       return
     await context.bot.send_message(AUTHOR_ID, "تم إغلاق البطاقات المفتوحة بنجاح!")
   

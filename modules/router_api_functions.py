@@ -101,6 +101,7 @@ def open_speed(api, s, speed_profile="20M"):
 
 def return_subscriptions_original_profile(api):
   ms = get_midnight_speed_record_table()
+  closed = []
   for m in ms:
     s = None
     if m['subscription_id']:
@@ -116,6 +117,7 @@ def return_subscriptions_original_profile(api):
       resource.set(id=pppoe_secret_id, profile=m['original_profile'],)
       disconnect_pppoe(api, is_pppoe_active(api, s['username']))  
       subscription_speed_closed(m['id'])
+      closed.append({"name": s['username'], "type": "PPPoE"})
     else:
       resource = api.get_resource('/ip/hotspot/user')
       matches = resource.get(name=s['username'])
@@ -125,6 +127,8 @@ def return_subscriptions_original_profile(api):
       resource.set(id=hotspot_user_id, profile=m['original_profile'],)
       disconnect_hotspot(api, is_hotspot_active(api, s['username']))  
       subscription_speed_closed(m['id'])
+      closed.append({"name": s['username'], "type": "Hotspot"})
+  return closed
 
 def is_pppoe_active(api, ppp_username):
   resource = api.get_resource('/ppp/active')

@@ -2,4 +2,6 @@ python-telegram-bot
 python-telegram-bot[job-queue]
 routeros_api
 dotenv
-requests
+gspread
+google-auth 
+google-auth-oauthlib
