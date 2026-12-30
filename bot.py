@@ -622,6 +622,7 @@ async def handle_select_note_of_finish_for_new_subscriptions(update: Update, con
     await query.message.reply_text(
       f"تمت إضافة {s.name} إلى الدفتر!",    
     )
+    return START_CHOOSE
     
 
 async def handle_send_note_to_add_new_subscriptions(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -685,7 +686,7 @@ def main():
       SEND_USERNAME_TO_ADD_NEW_SUBSCRIPTION: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_send_username_to_add_new_subscriptions)],
       SELECT_SUBSCRIPTION_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_send_name_to_add_new_subscriptions)],
       SELECT_NEW_SUBSCRIPTION_NOTE_OR_FINISH: [CallbackQueryHandler(handle_select_note_of_finish_for_new_subscriptions)],
-      SEND_NOTE_TO_ADD_NEW_SUBSCRIPTION: [CallbackQueryHandler(handle_send_note_to_add_new_subscriptions)],
+      SEND_NOTE_TO_ADD_NEW_SUBSCRIPTION: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_send_note_to_add_new_subscriptions)],
     },
     fallbacks = [
       CommandHandler("start", start), 
