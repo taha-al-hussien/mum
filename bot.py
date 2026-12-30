@@ -280,7 +280,8 @@ async def handle_start_choose(update: Update, context: ContextTypes.DEFAULT_TYPE
   elif command == "قطع بطاقة منزلية":
     context.user_data["new_subscription"] = {}
     keyboard = [
-      [InlineKeyboardButton(s + str(f" • {s['price']}$ / mo"), callback_data=s['speed'])] for s in Subscriptions.profiles
+      [InlineKeyboardButton(f"{s['speed']} • {s['price']}$ / mo", callback_data=s['speed'])]
+      for s in Subscriptions.profiles
     ]
     markup = InlineKeyboardMarkup(keyboard)
     await update.message.reply_markdown_v2(
