@@ -280,7 +280,7 @@ async def handle_start_choose(update: Update, context: ContextTypes.DEFAULT_TYPE
   elif command == "قطع بطاقة منزلية":
     context.user_data["new_subscription"] = {}
     keyboard = [
-      [InlineKeyboardButton(s + str(f" • {p}$ / mo"), callback_data=s)] for s, p in Subscriptions.profiles
+      [InlineKeyboardButton(s + str(f" • {s['price']}$ / mo"), callback_data=s['speed'])] for s in Subscriptions.profiles
     ]
     markup = InlineKeyboardMarkup(keyboard)
     await update.message.reply_markdown_v2(
@@ -570,7 +570,7 @@ async def handle_select_profile_to_add_new_subscriptions(update: Update, context
   # await update.message.reply_text("أرسل id المشترك:")
   query = update.callback_query
   await query.answer()
-  context.user_data["new_subscription"]["profile"] = query.data
+  context.user_data["new_subscription"]["speed"] = query.data
   await query.message.reply_text(
     f"أرسل الـusername للبطاقة الجديدة: ",
   )
@@ -609,7 +609,7 @@ async def handle_select_note_of_finish_for_new_subscriptions(update: Update, con
     return SEND_NOTE_TO_ADD_NEW_SUBSCRIPTION
   else:
     s_dict = context.user_data["new_subscription"]
-    s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['profile'])
+    s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['speed'])
     add_pppoe_user(s.username, s.password, s.profile)
     await query.message.repl(
       f'تم قطع بطاقة {s.name}!\n'
@@ -626,7 +626,7 @@ async def handle_select_note_of_finish_for_new_subscriptions(update: Update, con
 async def handle_send_note_to_add_new_subscriptions(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
   context.user_data["new_subscription"]["note"] = update.message.text
   s_dict = context.user_data["new_subscription"]
-  s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['profile'])
+  s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['speed'])
   add_pppoe_user(s.username, s.password, s.profile, s.notes)
   await update.message.repl(
     f'تم قطع بطاقة {s.name}!\n'
