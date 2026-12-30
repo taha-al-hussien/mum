@@ -601,7 +601,7 @@ async def handle_send_name_to_add_new_subscriptions(update: Update, context: Con
 async def handle_select_note_of_finish_for_new_subscriptions(update: Update, context: ContextTypes.DEFAULT_TYPE):
   query = update.callback_query
   await query.answer()
-  if query.data == "note":
+  if query.data == "send_note":
     await query.message.reply_text(
       'ارسل رسالتك:\n'
       'مثال:\n'
@@ -611,7 +611,7 @@ async def handle_select_note_of_finish_for_new_subscriptions(update: Update, con
   else:
     s_dict = context.user_data["new_subscription"]
     s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['speed'])
-    add_pppoe_user(s.username, s.password, s.profile)
+    add_pppoe_user(api, s.username, s.password, s.profile)
     await query.message.repl(
       f'تم قطع بطاقة {s.name}!\n'
       f'username: `{s.username}`\n'
@@ -628,7 +628,7 @@ async def handle_send_note_to_add_new_subscriptions(update: Update, context: Con
   context.user_data["new_subscription"]["note"] = update.message.text
   s_dict = context.user_data["new_subscription"]
   s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['speed'])
-  add_pppoe_user(s.username, s.password, s.profile, s.notes)
+  add_pppoe_user(api, s.username, s.password, s.profile, s.notes)
   await update.message.repl(
     f'تم قطع بطاقة {s.name}!\n'
     f'username: `{s.username}`\n'
