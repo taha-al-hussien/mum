@@ -280,7 +280,7 @@ async def handle_start_choose(update: Update, context: ContextTypes.DEFAULT_TYPE
   elif command == "قطع بطاقة منزلية":
     context.user_data["new_subscription"] = {}
     keyboard = [
-      [InlineKeyboardButton(s + str(f" - {p}$ / mo"), callback_data=s) for s, p in Subscriptions.profiles]
+      [[InlineKeyboardButton(s + str(f" • {p}$ / mo"), callback_data=s)] for s, p in Subscriptions.profiles]
     ]
     markup = InlineKeyboardMarkup(keyboard)
     await update.message.reply_markdown_v2(
@@ -592,7 +592,7 @@ async def handle_send_name_to_add_new_subscriptions(update: Update, context: Con
   await update.message.reply_markdown_v2(
     'سيتم حساب تكلفة الاشتراك للأيام المتبقية حتى نهاية الشهر وتخزينها تلقائياً,\n\n'
     'اضغط "ارسال ملاحظة" لإرسل القطع المشتراة للزبون مع سعرها كرسالة تدوّن في خانة الملاحظات,\n'
-    'أو اضغط "قطع البطاقة" للاستمرار.',
+    'أو اضغط "قطع البطاقة" للاستمرار',
     reply_markup=markup
   )
   return SELECT_NEW_SUBSCRIPTION_NOTE_OR_FINISH
