@@ -7,7 +7,9 @@ from datetime import *
 import json , routeros_api
 import asyncio, os, logging, threading
 import asyncio, json, time, html
+import socket
 import routeros_api
+from routeros_api import exceptions as rex
 from datetime import datetime
 from dotenv import load_dotenv
 
@@ -50,6 +52,16 @@ ROUTER_PASSWORD = os.getenv("ROUTER_PASSWORD")
 LOG_GROUP_ID = os.getenv("LOG_GROUP_ID")
 AUTHOR_ID = os.getenv("AUTHOR_ID")
 
+# FIX: a dead router connection now fails after 10s instead of hanging for minutes
+socket.setdefaulttimeout(10)
+
+# FIX: every error that means "the connection to the router is broken"
+CONN_ERRORS = (
+  OSError,                          # includes TimeoutError / socket.timeout / BrokenPipe
+  rex.RouterOsApiConnectionError,
+  rex.FatalRouterOsApiError,
+)
+
 init_db()
 
 init_author(AUTHOR_ID)
@@ -80,89 +92,31 @@ logging.basicConfig(
   format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
   level=logging.INFO
 )
-logging.getLogger("httpx")
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
-logger = logging.getLogger("httpx").setLevel(logging.WARNING)
+# NOTE: the two big commented-out decorators (filter_users / promeisions_gaurd)
+# and the old get_router_api() were removed. get_router_api() created a fresh,
+# never-reconnected connection and nothing used it.
 
-# def filter_users(func):
-#   async def wrapper(update: Update, context: ContextTypes.DEFAULT_TYPE):
-#     user_id = update.effective_user.id
-#     user = get_user_by_id(user_id)
-#     # if is_author()
-#     user_type = get_user_type(user_id)
-#     if user_type == None:
-#       return ConversationHandler.END
-#     elif user_type == "customer":
-#       now = datetime.now()
-#       log_last_use(user_id, now.strftime("%Y-%m-%d %H:%M:%S"))
-#       if now.hour > 8:
-#         await update.message.reply_text("لا يمكنك استخدام البوت بعد الساعة 8 صباحاً.")
-#       else:
-#         username_in_router = get_username_in_router(user_id)
-#         user_queues = get_queues(username_in_router)
-#         try:
-#           await asyncio.to_thread(open_speed, user_queues[0])
-#           await update.message.reply_text("تم فتح السرعة.")
-#         except:
-#           if is_pppoe_active(username_in_router) or is_hotspot_active(username_in_router):
-#             await update.message.reply_text("تم فتح السرعة مسبقاً.")
-#           else:
-#             await update.message.reply_text("الراوتر/البطاقة غير متصل بالشبكة.")
-#     else:
-#       now = datetime.now()
-#       log_last_use(user_id, now.strftime("%Y-%m-%d %H:%M:%S"))
-#       return await func(update, context)
-#   return wrapper
-
-# def promeisions_gaurd(func):
-#   async def wrapper(update: Update, context: ContextTypes.DEFAULT_TYPE):
-#     user_id = update.effective_user.id
-#     user = get_user_by_id(user_id)
-
-#     user_type = get_user_type(user_id)
-#     if user_type == None:
-#       return ConversationHandler.END
-#     elif user_type == "customer":
-#       now = datetime.now()
-#       log_last_use(user_id, now.strftime("%Y-%m-%d %H:%M:%S"))
-#       if now.hour > 8:
-#         await update.message.reply_text("لا يمكنك استخدام البوت بعد الساعة 8 صباحاً.")
-#       else:
-#         username_in_router = get_username_in_router(user_id)
-#         user_queues = get_queues(username_in_router)
-#         try:
-#           await asyncio.to_thread(open_speed, user_queues[0])
-#           await update.message.reply_text("تم فتح السرعة.")
-#         except:
-#           if is_pppoe_active(username_in_router) or is_hotspot_active(username_in_router):
-#             await update.message.reply_text("تم فتح السرعة مسبقاً.")
-#           else:
-#             await update.message.reply_text("الراوتر/البطاقة غير متصل بالشبكة.")
-#     else:
-#       now = datetime.now()
-#       log_last_use(user_id, now.strftime("%Y-%m-%d %H:%M:%S"))
-#       return await func(update, context)
-#   return wrapper
-
-def get_router_api():
-  connection = routeros_api.RouterOsApiPool (
-    host=ROUTER_IP,
-    username = ROUTER_USER,
-    password = ROUTER_PASSWORD,
-    plaintext_login=True,
-    use_ssl=False,
-    ssl_verify=False,
-    ssl_verify_hostname=False
-  )
-  return connection.get_api()
 
 class Router:
+  """All router access goes through here. One shared connection, rebuilt
+  automatically when the router reboots or the link drops."""
+
   def __init__(self):
     self.pool = None
     self.lock = threading.Lock()
 
   def get_resource(self, path):
     return Resource(self, path)
+
+  def _reset(self):
+    try:
+      if self.pool:
+        self.pool.disconnect()
+    except Exception:
+      pass
+    self.pool = None
 
   def call(self, path, method, *args, **kwargs):
     with self.lock:
@@ -174,21 +128,23 @@ class Router:
               password=ROUTER_PASSWORD, plaintext_login=True)
           resource = self.pool.get_api().get_resource(path)
           return getattr(resource, method)(*args, **kwargs)
-        except (OSError, routeros_api.exceptions.RouterOsApiConnectionError):
-          try:
-            self.pool.disconnect()
-          except Exception:
-            pass
-          self.pool = None
+        except CONN_ERRORS:           # FIX: also catches !fatal
+          self._reset()
           if attempt == 2:
             raise
+
 
 class Resource:
   def __init__(self, router, path):
     self.router, self.path = router, path
 
   def __getattr__(self, method):
+    if method.startswith("_"):        # FIX: don't proxy dunder attributes
+      raise AttributeError(method)
     return lambda *a, **kw: self.router.call(self.path, method, *a, **kw)
+
+
+api = Router()
 
 
 n = 19
@@ -212,9 +168,9 @@ USERS_TYPES = {
   }
 }
 
-async def main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None: 
+async def main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
   if update.message.text == 'القائمة الرئيسية':
-    start(update, context)
+    return await start(update, context)   # FIX: was missing await (never ran)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:    
   user = update.effective_user
@@ -258,16 +214,18 @@ async def handle_start_choose(update: Update, context: ContextTypes.DEFAULT_TYPE
     context.user_data["new_user"] = {}
     keyboard = get_keyboard("add_user_type", update.effective_user.id)
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await update.message.reply_markdown_v2(
-      f"اختر نوع المستخدم: \n"
-      f">مشرف • صلاحياته:\n" if is_author(update.effective_user.id) else ''
-      f" dksldksld\n" if is_author(update.effective_user.id) else ''
-      f">عامل • صلاحياته:\n"
-      f" dksldksld\n"
-      f">مشترك • صلاحياته:\n"
-      f" dksldksld\n",
-      reply_markup=reply_markup
+    # FIX: the old f-string mixed implicit concatenation with `if/else`, so the
+    # text was cut differently for author and non-author. Build it step by step.
+    text = "اختر نوع المستخدم: \n"
+    if is_author(update.effective_user.id):
+      text += ">مشرف • صلاحياته:\n dksldksld\n"
+    text += (
+      ">عامل • صلاحياته:\n"
+      " dksldksld\n"
+      ">مشترك • صلاحياته:\n"
+      " dksldksld\n"
     )
+    await update.message.reply_markdown_v2(text, reply_markup=reply_markup)
     return ADD_USER_TYPE
   elif command == "إضافة اشتراك":
     await update.message.reply_text("تواصل مع أحد المشرفين للحصول على صلاحيات فتح سرعة لاشتراكاتك.")
@@ -317,12 +275,6 @@ async def handle_start_choose(update: Update, context: ContextTypes.DEFAULT_TYPE
     context.user_data["user_subscription"] = {}
     await update.message.reply_text("أرسل id المشترك:")
     return SELECT_USER_ID_TO_ADD_SUBSCRIPTION
-  # elif command == "إدارة البطاقات":
-  #   await manage_cards(update=update,context=context)
-  #   return MANAGE_CARDS_CHOOSE
-  # elif command == "إدارة البطاقات":
-  #   await manage_cards(update=update,context=context)
-  #   return MANAGE_CARDS_CHOOSE
 
 
 def to_mbps(bandwidth: int) -> float:
@@ -444,7 +396,7 @@ async def add_user_id(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     add_user(context.user_data["new_user"])
     await update.message.reply_markdown_v2(f"تمت إضافة ال{USERS_TYPES[context.user_data["new_user"]["type"]]["ar_name"]}  `{telegram_id}`")
   except ValueError:
-    await update.message.reply_markdown_v2(f"المستخدم موجود مسبقاًَ\\.\n{USERS_TYPES[context.user_data["new_user"]["type"]]["ar_name"]}  [{telegram_id}](tg://user?id={telegram_id})")
+    await update.message.reply_markdown_v2(f"المستخدم موجود مسبقاًَ\\.\n{USERS_TYPES[context.user_data["new_user"]["type"]]["ar_name"]}  [{telegram_id}](tg://user?id={telegram_id})")
   return START_CHOOSE
     
 async def handle_select_user_id_to_add_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -480,14 +432,15 @@ async def handle_select_user_type_to_add_subscription(update: Update, context: C
 
 async def handle_select_subscription_user_name(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
   subscription_user_name = update.message.text
-  if context.user_data["user_subscription"]["type"] == "pppoe":
-    if not get_pppoe_users(api, subscription_user_name):
-      await update.message.reply_text("اسم مستخدم pppoe غير موجود\ى أعد الإرسال.")
-      return SELECT_SUBSCRIPTION_USER_NAME
-  else:
-    if not get_hotspot_users(api, subscription_user_name):
-      await update.message.reply_text("اسم مستخدم pppoe غير موجود\ى أعد الإرسال.")
-      return SELECT_SUBSCRIPTION_USER_NAME
+  sub_type = context.user_data["user_subscription"]["type"]
+  getter = get_pppoe_users if sub_type == "pppoe" else get_hotspot_users
+  # FIX: router call runs in a thread so the bot doesn't freeze while it waits
+  found = await asyncio.to_thread(getter, api, subscription_user_name)
+  if not found:
+    # FIX: message now shows the real type (hotspot branch said "pppoe"),
+    # and the broken "\ى" escape is gone
+    await update.message.reply_text(f"اسم مستخدم {sub_type} غير موجود، أعد الإرسال.")
+    return SELECT_SUBSCRIPTION_USER_NAME
   telegram_id = context.user_data["user_subscription"]["user_id"]
   context.user_data["user_subscription"]["username"] = subscription_user_name
   try:
@@ -497,27 +450,19 @@ async def handle_select_subscription_user_name(update: Update, context: ContextT
     return START_CHOOSE
   except ValueError:
     real_user = get_user_by_id(get_tg_id_by_user_subscription(context.user_data["user_subscription"]["type"], subscription_user_name)[0])
-    await update.message.reply_markdown_v2(f"الاشتراك موجود مسبقاًَ عند ال\\.\n{USERS_TYPES[real_user['type']]["ar_name"]}  `{real_user['tg_id']}`\nأرسل username آخر:")
+    await update.message.reply_markdown_v2(f"الاشتراك موجود مسبقاًَ عند ال\\.\n{USERS_TYPES[real_user['type']]["ar_name"]}  `{real_user['tg_id']}`\nأرسل username آخر:")
     return SELECT_SUBSCRIPTION_USER_NAME
 
 async def handle_select_subscription_to_open_speed(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
   query = update.callback_query
   await query.answer()
-  # user_subscription_type, user_subscription_username = query.data
   s = get_user_subscriptions_by_id(int(query.data))
   if is_subscription_speed_opened(s['id']):
     await query.message.reply_text(f"{s['type']} • {s['username']} تم فتح السرعة مسبقاً.")
     return START_CHOOSE
-  open_speed(api, s)
+  await asyncio.to_thread(open_speed, api, s)   # FIX: thread
   await query.message.reply_text(f"{s['type']} • {s['username']} تم فتح السرعة.")
-  # context.user_data["user_subscription"]["type"] = user_subscription_type
-  # telegram_id = context.user_data["user_subscription"]["user_id"]
-  # user = get_user_by_id(telegram_id)
-  # await query.message.reply_text(
-  #   f"أرسل username الاشتراك لإضافة لـ{USERS_TYPES[user["type"]]["ar_name"]} `{telegram_id}`: ",
-  #   parse_mode=ParseMode.MARKDOWN_V2,
-  # )
-  # return SELECT_SUBSCRIPTION_USER_NAME
+
 async def admin_adding_user_type_to_open_speed(update: Update, context: ContextTypes.DEFAULT_TYPE):
   query = update.callback_query
   await query.answer()
@@ -572,22 +517,12 @@ async def list_users_and_choose_one(update: Update, context: ContextTypes.DEFAUL
     return ADMIN_ADDING_USERNAME_TO_OPEN_SPEED
 
   context.user_data["target"] = target
-  context.user_data["admin_open_speed"]["username"] = value
-  open_speed(api, context.user_data["admin_open_speed"])
-  await query.message.reply_text(f"{context.user_data["admin_open_speed"]['type']} • {context.user_data["admin_open_speed"]['username']} تم فتح السرعة.")
+  data = context.user_data["admin_open_speed"]
+  data["username"] = value
+  await asyncio.to_thread(open_speed, api, data)   # FIX: thread
+  await query.message.reply_text(f"{data['type']} • {data['username']} تم فتح السرعة.")
   await query.message.reply_text("مستخدم آخر\nأرسل اسم المستخدم (أدخل 3 حروف على الأقل):")
   return ADMIN_ADDING_USERNAME_TO_OPEN_SPEED
-
-  # markup = InlineKeyboardMarkup([
-  #   [InlineKeyboardButton("فتح سرعة الآن", callback_data="now")],
-  #   [InlineKeyboardButton("فتح سرعة في ال 12 ليلاً", callback_data="midnight")],
-  # ])
-  # await query.message.reply_text(
-  #   f"اسم المستخدم: {target['name']}\n"
-  #   f"نوع الحساب: {target.get('service', 'hotspot')}",
-  #   reply_markup=markup,
-  # )
-  # return OPEN_SPEED_OR_TO_MID_NIGHT_CHOOSE
 
 
 async def handle_admin_adding_user_name_to_open_speed(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -597,7 +532,8 @@ async def handle_admin_adding_user_name_to_open_speed(update: Update, context: C
     return ADMIN_ADDING_USERNAME_TO_OPEN_SPEED
 
   data = context.user_data["admin_open_speed"]
-  targets = list(get_pppoe_users(api) if data["type"] == "pppoe" else get_hotspot_users(api))
+  getter = get_pppoe_users if data["type"] == "pppoe" else get_hotspot_users
+  targets = list(await asyncio.to_thread(getter, api))   # FIX: thread
   matched = [u["name"] for u in targets if user_name in u["name"]]
 
   if not matched:
@@ -606,7 +542,7 @@ async def handle_admin_adding_user_name_to_open_speed(update: Update, context: C
 
   if len(matched) == 1:
     data["username"] = matched[0]
-    open_speed(api, data)
+    await asyncio.to_thread(open_speed, api, data)   # FIX: thread
     await update.message.reply_text(f"{data['type']} • {data['username']} تم فتح السرعة.")
     await update.message.reply_text("مستخدم آخر\nأرسل اسم المستخدم (أدخل 3 حروف على الأقل):")
     return ADMIN_ADDING_USERNAME_TO_OPEN_SPEED
@@ -623,16 +559,29 @@ async def handle_admin_adding_user_name_to_open_speed(update: Update, context: C
 async def wakeup_users(application) -> None: 
   users_ids = [u['tg_id'] for u in get_users_table()]
   for id in users_ids:
-    await application.bot.send_message(id, "تم تحديث البوت, اضغط /start لإعادة تشغيل البوت.")
+    # FIX: one user who blocked the bot no longer stops the bot from starting
+    try:
+      await application.bot.send_message(id, "تم تحديث البوت, اضغط /start لإعادة تشغيل البوت.")
+    except TelegramError as e:
+      logging.warning("wakeup message to %s failed: %s", id, e)
+
+
+# FIX: error handler. Without it, errors are only logged and the user sees nothing.
+async def on_error(update, context: ContextTypes.DEFAULT_TYPE):
+  err = context.error
+  if isinstance(err, CONN_ERRORS):
+    logging.warning("Router unreachable: %r", err)
+    if isinstance(update, Update) and update.effective_message:
+      await update.effective_message.reply_text("⚠️ الراوتر غير متصل حالياً، حاول بعد قليل.")
+  else:
+    logging.error("Unhandled error", exc_info=err)
+
 
 def main():
-  global api
-  api = Router()
   # Add Bot Token
   application = Application.builder().post_init(wakeup_users).token(BOT_TOKEN).build()
     
   # Add Handlers
-  # application.add_handler(CommandHandler("start", start))
   conv_handler = ConversationHandler(
     entry_points=[CommandHandler("start", start)],
     states={
@@ -653,23 +602,27 @@ def main():
     ],
   )
   application.add_handler(conv_handler)
+  application.add_error_handler(on_error)   # FIX
   
   async def return_subscriptions_original_profile_func(context: ContextTypes.DEFAULT_TYPE):
     await context.bot.send_message(AUTHOR_ID, "جاري إغلاق البطاقات المفتوحة...")
+    # FIX: the old code did `closed = await send_message(...)` and then looped over
+    # a Message object (crash). Now the list comes from the function itself.
+    # (Assumes return_subscriptions_original_profile returns a list of dicts with
+    # 'username' and 'type'; if it returns nothing, the loop is simply skipped.)
     try:
-      await asyncio.to_thread(return_subscriptions_original_profile, api)
+      closed = await asyncio.to_thread(return_subscriptions_original_profile, api)
     except Exception as e:
-      closed = await context.bot.send_message(AUTHOR_ID, f"فشل إغلاق البطاقات: {e}")
+      await context.bot.send_message(AUTHOR_ID, f"فشل إغلاق البطاقات: {e}")
+      return
+    if isinstance(closed, (list, tuple)):
       for c in closed:
         await context.bot.send_message(AUTHOR_ID, f"تم إغلاق {c['username']} - {c['type']}")
-        
-      return
     await context.bot.send_message(AUTHOR_ID, "تم إغلاق البطاقات المفتوحة بنجاح!")
   
   application.job_queue.run_repeating (
     return_subscriptions_original_profile_func,
     interval=timedelta(days=1),
-    # first=timedelta(minutes=1),
     first=time_delta_to_8_am(),
   )
   # Poll the Telegram Servers
