@@ -605,7 +605,10 @@ def main():
   application.add_error_handler(on_error)   # FIX
   
   async def return_subscriptions_original_profile_func(context: ContextTypes.DEFAULT_TYPE):
-    await context.bot.send_message(AUTHOR_ID, "جاري إغلاق البطاقات المفتوحة...")
+    admins = get_admins_with_author()
+    for admin in admins:
+      await context.bot.send_message(admin['tg_id'], "جاري إغلاق البطاقات المفتوحة...")
+      
     # FIX: the old code did `closed = await send_message(...)` and then looped over
     # a Message object (crash). Now the list comes from the function itself.
     # (Assumes return_subscriptions_original_profile returns a list of dicts with
@@ -613,12 +616,15 @@ def main():
     try:
       closed = await asyncio.to_thread(return_subscriptions_original_profile, api)
     except Exception as e:
-      await context.bot.send_message(AUTHOR_ID, f"فشل إغلاق البطاقات: {e}")
+      for admin in admins:
+        await context.bot.send_message(admin['tg_id'], f"فشل إغلاق البطاقات: {e}")
       return
     if isinstance(closed, (list, tuple)):
       for c in closed:
-        await context.bot.send_message(AUTHOR_ID, f"تم إغلاق {c['username']} - {c['type']}")
-    await context.bot.send_message(AUTHOR_ID, "تم إغلاق البطاقات المفتوحة بنجاح!")
+        for admin in admins:
+          await context.bot.send_message(admin['tg_id'], f"تم إغلاق {c['username']} - {c['type']}")
+    for c in closed:
+      await context.bot.send_message(admin['tg_id'], "تم إغلاق البطاقات المفتوحة بنجاح!")
   
   application.job_queue.run_repeating (
     return_subscriptions_original_profile_func,
