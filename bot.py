@@ -598,64 +598,48 @@ async def handle_send_name_to_add_new_subscriptions(update: Update, context: Con
   )
   return SELECT_NEW_SUBSCRIPTION_NOTE_OR_FINISH
 
+async def create_subscription(message, s):
+  try:
+    add_pppoe_user(api, s.username, s.password, s.profile)
+  except routeros_api.exceptions.RouterOsApiCommunicationError:
+    await message.reply_text('اسم المستخدم موجود سابقاً')
+    return START_CHOOSE
+
+  # save first, so a failed reply can't skip the sheet
+  await add_subscriptions(s.to_sheet_list)
+
+  await message.reply_text(
+    f'تم قطع بطاقة {escape(str(s.name))}!\n'
+    f'username: <code>{escape(str(s.username))}</code>\n'
+    f'password: <code>{escape(str(s.password))}</code>',
+    parse_mode=ParseMode.HTML,
+  )
+  await message.reply_text(f'تمت إضافة {s.name} إلى الدفتر!')
+  return START_CHOOSE
+
+
 async def handle_select_note_of_finish_for_new_subscriptions(update: Update, context: ContextTypes.DEFAULT_TYPE):
   query = update.callback_query
   await query.answer()
+
   if query.data == "send_note":
     await query.message.reply_text(
       'ارسل رسالتك:\n'
       'مثال:\n'
-      'بيم 400 مستعمل 80$ و راوتر غودي 1200 ب 22$\n',
+      'بيم 400 مستعمل 80$ و راوتر غودي 1200 ب 22$'
     )
     return SEND_NOTE_TO_ADD_NEW_SUBSCRIPTION
-  else:
-    s_dict = context.user_data["new_subscription"]
-    s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['speed'])
-    try:
-      add_pppoe_user(api, s.username, s.password, s.profile)
-    except routeros_api.exceptions.RouterOsApiCommunicationError:
-      await query.message.reply_text(
-        f'اسم المستخدم موجود سابقاً',
-        parse_mode=ParseMode.MARKDOWN_V2,
-      )    
-      return START_CHOOSE
-    await query.message.reply_text(
-      f'تم قطع بطاقة {s.name}!\n'
-      f'username: `{s.username}`\n'
-      f'password: `{s.password}`\n',
-      parse_mode=ParseMode.MARKDOWN_V2,
-    )    
-    await add_subscriptions(s.to_sheet_list)
-    await query.message.reply_text(
-      f"تمت إضافة {s.name} إلى الدفتر!",    
-    )
-    return START_CHOOSE
-    
 
-async def handle_send_note_to_add_new_subscriptions(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-  context.user_data["new_subscription"]["note"] = update.message.text
-  s_dict = context.user_data["new_subscription"]
-  s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['speed'], s_dict['note'])
-  try:
-    add_pppoe_user(api, s.username, s.password, s.profile)
-  except routeros_api.exceptions.RouterOsApiCommunicationError:
-    await update.message.reply_text(
-      f'اسم المستخدم موجود سابقاً',
-      parse_mode=ParseMode.MARKDOWN_V2,
-    )    
-    return START_CHOOSE
-  await update.message.reply_text(
-    f'تم قطع بطاقة {s.name}!\n'
-    f'username: `{s.username}`\n'
-    f'password: `{s.password}`\n',
-    parse_mode=ParseMode.MARKDOWN_V2,
-  )    
-  await add_subscriptions(s.to_sheet_list)
-  await update.message.reply_text(
-    f"تمت إضافة {s.name} إلى الدفتر!",    
-  )
-  return START_CHOOSE
+  d = context.user_data["new_subscription"]
+  s = Subscriptions(d["name"], d["username"], d["speed"])
+  return await create_subscription(query.message, s)
 
+
+async def handle_send_note_to_add_new_subscriptions(update: Update, context: ContextTypes.DEFAULT_TYPE):
+  d = context.user_data["new_subscription"]
+  d["note"] = update.message.text
+  s = Subscriptions(d["name"], d["username"], d["speed"], d["note"])
+  return await create_subscription(update.message, s)
 async def wakeup_users(application) -> None: 
   users_ids = [u['tg_id'] for u in get_users_table()]
   for id in users_ids:
