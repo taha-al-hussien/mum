@@ -628,8 +628,8 @@ async def handle_select_note_of_finish_for_new_subscriptions(update: Update, con
 async def handle_send_note_to_add_new_subscriptions(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
   context.user_data["new_subscription"]["note"] = update.message.text
   s_dict = context.user_data["new_subscription"]
-  s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['speed'])
-  add_pppoe_user(api, s.username, s.password, s.profile, s.notes)
+  s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['speed'], s_dict['note'])
+  add_pppoe_user(api, s.username, s.password, s.profile)
   await update.message.repl(
     f'تم قطع بطاقة {s.name}!\n'
     f'username: `{s.username}`\n'
