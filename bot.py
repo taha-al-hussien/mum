@@ -714,7 +714,7 @@ def main():
     if isinstance(closed, (list, tuple)):
       for c in closed:
         for admin in admins:
-          await context.bot.send_message(admin['tg_id'], f"تم إغلاق {c['username']} - {c['type']}")
+          await context.bot.send_message(admin['tg_id'], f"تم إغلاق {c['name']} - {c['type']}")
     for c in closed:
       await context.bot.send_message(admin['tg_id'], "تم إغلاق البطاقات المفتوحة بنجاح!")
   
