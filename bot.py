@@ -614,19 +614,19 @@ async def handle_select_note_of_finish_for_new_subscriptions(update: Update, con
     try:
       add_pppoe_user(api, s.username, s.password, s.profile)
     except routeros_api.exceptions.RouterOsApiCommunicationError:
-      await update.message.reply_text(
+      await query.message.reply_text(
         f'اسم المستخدم موجود سابقاً',
         parse_mode=ParseMode.MARKDOWN_V2,
       )    
       return START_CHOOSE
-    await update.message.reply_text(
+    await query.message.reply_text(
       f'تم قطع بطاقة {s.name}!\n'
       f'username: `{s.username}`\n'
       f'password: `{s.password}`\n',
       parse_mode=ParseMode.MARKDOWN_V2,
     )    
     await add_subscriptions(s.to_sheet_list)
-    await update.message.reply_text(
+    await query.message.reply_text(
       f"تمت إضافة {s.name} إلى الدفتر!",    
     )
     return START_CHOOSE
@@ -645,14 +645,14 @@ async def handle_send_note_to_add_new_subscriptions(update: Update, context: Con
     )    
     return START_CHOOSE
   await update.message.reply_text(
-    f'تم قطع بطاقة {s.name}\!\n'
+    f'تم قطع بطاقة {s.name}!\n'
     f'username: `{s.username}`\n'
     f'password: `{s.password}`\n',
     parse_mode=ParseMode.MARKDOWN_V2,
   )    
   await add_subscriptions(s.to_sheet_list)
   await update.message.reply_text(
-    f"تمت إضافة {s.name} إلى الدفتر\\!",    
+    f"تمت إضافة {s.name} إلى الدفتر!",    
   )
   return START_CHOOSE
 
