@@ -626,7 +626,7 @@ async def handle_select_note_of_finish_for_new_subscriptions(update: Update, con
       parse_mode=ParseMode.MARKDOWN_V2,
     )    
     await add_subscriptions(s.to_sheet_list)
-    await query.message.reply_text(
+    await update.message.reply_text(
       f"تمت إضافة {s.name} إلى الدفتر!",    
     )
     return START_CHOOSE
