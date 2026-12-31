@@ -611,8 +611,15 @@ async def handle_select_note_of_finish_for_new_subscriptions(update: Update, con
   else:
     s_dict = context.user_data["new_subscription"]
     s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['speed'])
-    add_pppoe_user(api, s.username, s.password, s.profile)
-    await query.message.repl(
+    try:
+      add_pppoe_user(api, s.username, s.password, s.profile)
+    except routeros_api.exceptions.RouterOsApiCommunicationError:
+      await update.message.reply_text(
+        f'اسم المستخدم موجود سابقاً',
+        parse_mode=ParseMode.MARKDOWN_V2,
+      )    
+      return START_CHOOSE
+    await update.message.reply_text(
       f'تم قطع بطاقة {s.name}!\n'
       f'username: `{s.username}`\n'
       f'password: `{s.password}`\n',
@@ -629,9 +636,16 @@ async def handle_send_note_to_add_new_subscriptions(update: Update, context: Con
   context.user_data["new_subscription"]["note"] = update.message.text
   s_dict = context.user_data["new_subscription"]
   s = Subscriptions(s_dict["name"], s_dict["username"], s_dict['speed'], s_dict['note'])
-  add_pppoe_user(api, s.username, s.password, s.profile)
+  try:
+    add_pppoe_user(api, s.username, s.password, s.profile)
+  except routeros_api.exceptions.RouterOsApiCommunicationError:
+    await update.message.reply_text(
+      f'اسم المستخدم موجود سابقاً',
+      parse_mode=ParseMode.MARKDOWN_V2,
+    )    
+    return START_CHOOSE
   await update.message.reply_text(
-    f'تم قطع بطاقة {s.name}\\!\n'
+    f'تم قطع بطاقة {s.name}\!\n'
     f'username: `{s.username}`\n'
     f'password: `{s.password}`\n',
     parse_mode=ParseMode.MARKDOWN_V2,
