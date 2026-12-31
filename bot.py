@@ -38,6 +38,8 @@ from telegram.constants import (
   ParseMode
 )
 
+from html import escape
+
 from telegram.error import TelegramError
 from telegram.helpers import escape_markdown
 from warnings import filterwarnings
