@@ -726,6 +726,6 @@ def main():
   # Poll the Telegram Servers
   application.run_polling()
   
-# Start the main function
+# Start the main functio
 if __name__ == '__main__':
   main()
