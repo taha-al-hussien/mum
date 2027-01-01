@@ -67,7 +67,7 @@ class Subscriptions:
     # ff	service	username	knowen-name	whatsapp-number	password	profile	mbps	cabel-length	notes	remaining-dollar-2026	year-2026	1	2	3	4	5	6	7	8	9	10	11	12
     
     l = [
-      "A", "PPPoE" if self.type == "pppoe" else "Hotspot", self.username, self.name, '', self.password, self.profile, '', '', self.notes, round(remaining_dollar, 2), True
+      "A", "PPPoE" if self.type == "pppoe" else "Hotspot", self.username, self.name, '', self.password, self.profile, '', '', self.notes, -round(remaining_dollar, 2), True
     ]
     l.extend([
       'مفصول' if m < today.month else True for m in range(1, today.month + 1)
